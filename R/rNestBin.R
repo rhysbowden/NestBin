@@ -1,22 +1,22 @@
-#' Random nested exchangeable binary numbers 
+#' Random nested exchangeable binary numbers
 #'
-#' This function allows you to sample multivariate binary random variables with 
-#'   a nested exchangeable correlation matrix, and different prevalences (means) 
+#' This function allows you to sample multivariate binary random variables with
+#'   a nested exchangeable correlation matrix, and different prevalences (means)
 #'   for each sub-cluster.
 #'
-#' The output data are binary random variables separated into clusters. Clusters 
-#'   are independent, and each cluster has the same multivariate joint 
-#'   distribution as all others. Each cluster is separated into C subclusters. 
-#'   There are two levels of correlation: between subcluster and within 
-#'   subcluster. All observations in the same subcluster have the same 
+#' The output data are binary random variables separated into clusters. Clusters
+#'   are independent, and each cluster has the same multivariate joint
+#'   distribution as all others. Each cluster is separated into C subclusters.
+#'   There are two levels of correlation: between subcluster and within
+#'   subcluster. All observations in the same subcluster have the same
 #'   prevalence, but different subclusters can have different prevalences.
-#'   
-#' The elements of the correlation matrix are given by 
+#'
+#' The elements of the correlation matrix are given by
 #'   R[i,j] = 1 if i = j
 #'          = rhoCT if i and j are observations in the same subcluster
-#'          = rhoC if i and j are observations in the same cluster but not the 
+#'          = rhoC if i and j are observations in the same cluster but not the
 #'                    same subcluster. rhoC <= rhoCT
-#'                    
+#'
 #' @param means Vector of prevalences, one for each subcluster within the cluster. The length of this vector determines the number of subclusters per cluster.
 #' @param rhoC Correlation between two observations in the same cluster, but not the same subcluster.
 #' @param rhoCT Correlation between two observations in the same subcluster.
@@ -25,7 +25,7 @@
 #' @param sample If sample=FALSE then just check whether the values of rhoC, rhoCT, means are feasible and stop if they are not feasible.
 #' @export
 #' @examples rNestBin(rhoC=0.2,rhoCT=0.4,means=c(0.4,0.1),n=20,C=10,sample=T)
-rNestBin <- function(means,rhoC,rhoCT,n=1,C=1,sample=TRUE){ 
+rNestBin <- function(means,rhoC,rhoCT,n=1,C=1,sample=TRUE){
 
   if(rhoC>rhoCT){
     stop("rhoC must not be greater than rhoCT")
@@ -36,7 +36,7 @@ rNestBin <- function(means,rhoC,rhoCT,n=1,C=1,sample=TRUE){
   if(max(means)>=1|min(means)<=0){
     stop("means must be between 0 and 1")
   }
-  
+
   TT = length(means) # number of subclusters (or time periods)
   if(length(n)==1){
     NN = TT*n # total number of observations per cluster
@@ -48,15 +48,15 @@ rNestBin <- function(means,rhoC,rhoCT,n=1,C=1,sample=TRUE){
     NN = sum(n) # total number of observations per cluster
     PPV = rep(means,times=n) # vector of prevalences of observations
   }
-  
-  # prentice constraints: maximum value for rhoC
+
+  # Prentice constraints: maximum value for rhoC
   Pl = min(means)
   Pu = max(means)
   max_corr = sqrt(Pl*(1-Pu)/(Pu*(1-Pl)))
   if(rhoC>max_corr){
     stop('Prentice constraints violated')
   }
-  
+
   # testing for feasibility
   lz = sqrt(rhoC*means*(1-means))
   ly = sqrt((rhoCT-rhoC)*means*(1-means))
@@ -69,7 +69,7 @@ rNestBin <- function(means,rhoC,rhoCT,n=1,C=1,sample=TRUE){
   if(any(lz+ly>0.5)){
     stop('sqrt(rhoCT-rhoC)+sqrt(rhoC) is too high, or individual total variance is too high: mixing coefficient for Y is greater than 1.')
   }
-  
+
   # xi bounds section
   aa = sqrt(rhoCT-rhoC)
   bb = sqrt(rhoC)
@@ -83,22 +83,23 @@ rNestBin <- function(means,rhoC,rhoCT,n=1,C=1,sample=TRUE){
   if(max(qzL)>min(qzU)){
     stop('No feasible values of z')
   }
-  qz = (max(qzL)+min(qzU))/2 # sqrt odds for z
-  qyL = aa/(1/cc-bb/qz)
-  qyU = (cc-bb*qz)/aa
-  qy = (qyL+qyU)/2# sqrt odds for y
+  qz = (max(qzL)+min(qzU))/2 # sqrt odds for z - can choose any value between qzL and qzU
   if(rhoC==rhoCT){ # in this case aa=0, so the value of qy is irrelevant
-    qy = rep(1,length(PP))
+    qy = rep(1,length(qz))
+  }else{
+    qyL = aa/(1/cc-bb/qz)
+    qyU = (cc-bb*qz)/aa
+    qy = (qyL+qyU)/2# sqrt odds for y - could choose any value between qyL and qyU
   }
   stopifnot(aa/qy+bb/qz<=1/cc)
   stopifnot(aa*qy+bb*qz<=cc)
   zz = qz^2/(1+qz^2)
   yy = qy^2/(1+qy^2)
-  
+
   soy = sqrt(yy/(1-yy)) # sqrt odds for y, same as qy
-  vary = yy*(1-yy) 
+  vary = yy*(1-yy)
   soz = sqrt(zz/(1-zz)) # sqrt odds for z, same as qz
-  varz = zz*(1-zz) 
+  varz = zz*(1-zz)
   mz = lz/sqrt(varz) # length TT
   my = ly/sqrt(vary) # length TT
   # vector versions, length NN = n*TT
@@ -120,7 +121,7 @@ rNestBin <- function(means,rhoC,rhoCT,n=1,C=1,sample=TRUE){
   sozV = rep(soz,each=NN)
   varzV = rep(varz,each=NN)
   xxV = (PPV-myV*yyV-mzV*zzV)/mxV
-  
+
   if(sample){
     # sampling
     WW = matrix(0,nrow=C,ncol=NN)
